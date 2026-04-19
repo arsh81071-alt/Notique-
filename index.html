@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notique | Your Ideas, Organized Beautifully.</title>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Caveat:wght@400;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="assistant.css">
+    
+    <!-- Icons (Lucide) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Firebase Compat Support (Bypasses file:// module CORS blocks) -->
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-analytics-compat.js"></script>
+
+    <!-- html2pdf for Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- CryptoJS for Security -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    
+    <!-- Mermaid.js for Diagrams -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.4.0/dist/mermaid.min.js"></script>
+</head>
+<body>
+    <!-- Auth Overlay -->
+    <div id="auth-overlay" class="auth-overlay">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo-mark auth-logo-mark">
+                    <div class="logo-glow"></div>
+                    <img src="assets/notique-logo.png" alt="Notique Logo" style="width: 100%; height: 100%; object-fit: contain; z-index: 2; position: relative; border-radius: 16px;" />
+                </div>
+                <h2>Welcome to Notique</h2>
+                <p>Your ideas, organized beautifully and synced everywhere.</p>
+            </div>
+            
+            <div id="auth-error-message" class="hidden" style="color: #ff4d4d; background: rgba(255, 77, 77, 0.1); padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 0.9rem; text-align: center;"></div>
+
+            <div class="auth-form" id="auth-main-form">
+                <input type="text" id="auth-name" class="auth-input hidden" placeholder="Full Name (for new accounts)">
+                <input type="email" id="auth-email" class="auth-input" placeholder="Email Address">
+                <input type="password" id="auth-password" class="auth-input" placeholder="Password">
+                
+                <button class="btn btn-primary" id="email-login-btn" style="width:100%; justify-content:center; margin-bottom: 10px;">Log In</button>
+                <button class="btn btn-primary hidden" id="email-register-btn" style="width:100%; justify-content:center; margin-bottom: 10px;">Create Account</button>
+            </div>
+
+            <div class="auth-divider"><span>OR</span></div>
+            
+            <button class="btn btn-google-auth" id="google-login-btn" style="margin-bottom: 15px;">
+                <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                Continue with Google
+            </button>
+
+            <div id="verification-screen" class="hidden" style="text-align: center; padding: 20px 0;">
+                <i data-lucide="mail" style="width: 48px; height: 48px; color: var(--primary); margin-bottom: 16px;"></i>
+                <h3 style="margin-bottom: 8px;">Check your inbox!</h3>
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px;">
+                    We've sent a verification link to your email. Please verify your account to continue.
+                </p>
+                <button class="btn btn-primary" id="resend-verification-btn" style="width:100%; margin-bottom: 12px;">Resend Email</button>
+                <p class="auth-toggle" id="back-to-login-btn"><b>Back to Login</b></p>
+            </div>
+            
+            <p class="auth-toggle" id="auth-toggle-text">Don't have an account? <b>Sign up</b></p>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="app-container hidden">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <div class="logo-mark">
+                    <div class="logo-glow"></div>
+                    <img src="assets/notique-logo.png" alt="Notique Logo" style="width: 100%; height: 100%; object-fit: contain; z-index: 2; position: relative; border-radius: 8px;" />
+                </div>
+                <h1 class="logo-text">Notique</h1>
+            </div>
+            
+            <div class="sidebar-content">
+                <nav class="nav-links">
+                    <a href="#" class="nav-item active" data-view="dashboard">
+                        <i data-lucide="layout-dashboard"></i> Dashboard
+                    </a>
+                    <a href="#" class="nav-item" data-view="notes">
+                        <i data-lucide="bookOpen"></i> All Notes
+                    </a>
+                    <a href="#" class="nav-item" data-view="favorites">
+                        <i data-lucide="star"></i> Favorites
+                    </a>
+                    <div class="nav-section">
+                        <a href="#" class="nav-item" data-view="handwritten" id="handwritten-view-btn">
+                            <i data-lucide="pen-tool"></i> Handwritten
+                            <i data-lucide="chevron-down" class="section-toggle"></i>
+                        </a>
+                        <div class="nav-submenu hidden" id="handwritten-submenu">
+                            <a href="#" class="nav-submenu-item" data-style="lined">
+                                <i data-lucide="list"></i> Lined Notebook
+                            </a>
+                            <a href="#" class="nav-submenu-item" data-style="math">
+                                <i data-lucide="grid-3x3"></i> Math Notebook
+                            </a>
+                            <a href="#" class="nav-submenu-item" data-style="english">
+                                <i data-lucide="align-justify"></i> English Notebook
+                            </a>
+                            <a href="#" class="nav-submenu-item" data-style="blank">
+                                <i data-lucide="square"></i> Blank Sheet
+                            </a>
+                        </div>
+                    </div>
+                    <a href="#" class="nav-item" data-view="topic-summary">
+                        <i data-lucide="lightbulb"></i> Topic Summaries
+                    </a>
+                    <a href="#" class="nav-item" data-view="smart-study">
+                        <i data-lucide="brain-circuit"></i> Smart Study
+                    </a>
+                    <a href="#" class="nav-item" data-view="concept-check">
+                        <i data-lucide="mic-vocal"></i> Recall & Refine
+                    </a>
+                    <a href="#" class="nav-item test-yourself-nav" data-view="test">
+                        <i data-lucide="clipboard-check"></i> Test Yourself
+                    </a>
+                    <a href="#" class="nav-item" data-view="profile">
+                        <i data-lucide="user"></i> Profile
+                    </a>
+                    <a href="#" class="nav-item nav-item-secure" data-view="private-diary">
+                        <i data-lucide="shield-lock"></i> Private Diary
+                    </a>
+                </nav>
+
+                <!-- Folders Section -->
+                <div class="sidebar-section">
+                    <div class="sidebar-section-header">
+                        <h3>Folders</h3>
+                        <button class="icon-btn-small" id="new-folder-btn" title="Add Folder">
+                            <i data-lucide="plus"></i>
+                        </button>
+                    </div>
+                    <div class="folder-list" id="folder-list">
+                        <!-- Folders injected via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="user-profile-trigger" id="sidebar-profile-btn" data-view="profile">
+                    <img id="sidebar-avatar" src="https://ui-avatars.com/api/?name=User&background=FF8E53&color=fff" alt="User">
+                    <span id="sidebar-user-name">User</span>
+                </div>
+                <button class="icon-btn" id="sign-out-btn" title="Sign Out" onclick="window.signOutUser()">
+                    <i data-lucide="log-out"></i>
+                </button>
+                <button id="theme-toggle" class="icon-btn" title="Toggle Theme">
+                    <i data-lucide="moon"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Sidebar Overlay for Mobile -->
+        <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <button class="icon-btn mobile-only" id="mobile-menu-btn" title="Menu">
+                    <i data-lucide="menu"></i>
+                </button>
+                <div class="search-bar">
+                    <i data-lucide="search"></i>
+                    <input type="text" id="search-input" placeholder="Search notes...">
+                </div>
+                
+                <div class="header-actions">
+                    <div class="new-notebook-wrapper">
+                        <button class="btn btn-secondary" id="new-notebook-btn" style="background: rgba(254, 107, 139, 0.1); color: var(--secondary); border: 1px solid var(--secondary);">
+                            <i data-lucide="book"></i> New Notebook <i data-lucide="chevron-down" style="width:14px; height:14px;"></i>
+                        </button>
+                        <div class="notebook-style-dropdown hidden" id="new-notebook-dropdown">
+                            <div class="style-option" data-style="lined"><i data-lucide="list"></i> Lined</div>
+                            <div class="style-option" data-style="math"><i data-lucide="grid-3x3"></i> Math</div>
+                            <div class="style-option" data-style="english"><i data-lucide="align-justify"></i> English</div>
+                            <div class="style-option" data-style="blank"><i data-lucide="square"></i> Blank</div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" id="new-note-btn">
+                        <i data-lucide="plus"></i> New Note
+                    </button>
+                    <div class="user-profile-trigger" id="header-profile-btn" data-view="profile">
+                        <img id="header-avatar" src="https://ui-avatars.com/api/?name=User&background=FF8E53&color=fff" alt="User" style="width: 32px; height: 32px; border-radius: 50%;">
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <div id="view-dashboard" class="view-content active">
+                <section class="welcome-section">
+                    <h2>Hello there! 👋</h2>
+                    <p>Think Smart. Note Better. Capture your thoughts today.</p>
+                </section>
+                
+                <div class="notes-grid" id="notes-container">
+                    <!-- Note Cards injected via JS -->
+                </div>
+                
+                <p id="empty-state" class="empty-state hidden">
+                    <i data-lucide="inbox"></i><br>
+                    No notes found. Create your first note!
+                </p>
+            </div>
+
+            <!-- Topic Summary View -->
+            <div id="view-topic-summary" class="view-content">
+                <section class="welcome-section">
+                    <h2><i data-lucide="lightbulb"></i> Topic Summaries</h2>
+                    <p>Generate a cohesive one-page summary combining all notes from a specific tag or folder.</p>
+                </section>
+                
+                <div class="summary-controls" style="margin-bottom: 24px; display: flex; gap: 12px; align-items: center;">
+                    <select id="topic-select" class="search-bar" style="width: 250px; cursor: pointer; color: var(--text-main); background-color: var(--sidebar-bg); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 10px 16px;">
+                        <option value="">Select a Topic...</option>
+                    </select>
+                    <button class="btn btn-primary" id="generate-topic-summary-btn">
+                        <i data-lucide="sparkles"></i> Generate
+                    </button>
+                </div>
+                
+                <div id="topic-summary-output" class="note-card" style="display: none; padding: 40px; line-height: 1.8; font-size: 1.05rem;">
+                </div>
+            </div>
+
+            <!-- Smart Study View -->
+            <div id="view-smart-study" class="view-content">
+                <section class="welcome-section">
+                    <h2><i data-lucide="brain-circuit"></i> AI Smart Study Suite</h2>
+                    <p>Research-backed notes, exam guides, and visual learning diagrams.</p>
+                </section>
+                
+                <div class="summary-controls" style="margin-bottom: 24px; display: flex; gap: 12px; align-items: center;">
+                    <select id="study-topic-select" class="search-bar" style="width: 250px; cursor: pointer; color: var(--text-main); background-color: var(--sidebar-bg); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 10px 16px;">
+                        <option value="">Select a Topic...</option>
+                    </select>
+                    <button class="btn btn-primary" id="generate-study-btn">
+                        <i data-lucide="sparkles"></i> Deep Dive Study
+                    </button>
+                </div>
+
+                <div id="study-result-container" style="display: none; margin-top: 30px;">
+                    <div class="study-header-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h3 style="margin: 0;">Your Personalized Study Guide</h3>
+                        <button class="btn btn-primary" id="save-study-note-btn">
+                            <i data-lucide="save"></i> Save as Permanent Note
+                        </button>
+                    </div>
+                    
+                    <div class="study-tab-nav">
+                        <button class="study-tab-btn active" data-tab="detailed-notes">Detailed Notes</button>
+                        <button class="study-tab-btn" data-tab="visual-learning">Visual Learning</button>
+                    </div>
+
+                    <div id="tab-detailed-notes" class="study-content-pane active">
+                        <div id="study-notes-output" class="note-card" style="padding: 40px; line-height: 1.8; font-size: 1.05rem;">
+                            <!-- Notes go here -->
+                        </div>
+                    </div>
+
+                    <div id="tab-visual-learning" class="study-content-pane">
+                        <div class="visual-container">
+                            <div class="visual-item">
+                                <h4><i data-lucide="git-branch"></i> Process Flowchart</h4>
+                                <div id="flowchart-container"></div>
+                            </div>
+                            <div class="visual-item">
+                                <h4><i data-lucide="network"></i> Topic Mind Map</h4>
+                                <div id="mindmap-container"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Concept Check / Recall View -->
+            <div id="view-concept-check" class="view-content">
+                <section class="welcome-section">
+                    <h2><i data-lucide="mic-vocal"></i> Recall & Refine</h2>
+                    <p>Explain a topic in your own words. We'll check it against your notes to see what you missed or misunderstood.</p>
+                </section>
+                
+                <div class="recall-container">
+                    <div class="recall-setup" style="margin-bottom: 24px; display: flex; gap: 12px; align-items: center;">
+                        <select id="recall-topic-select" class="search-bar" style="width: 250px; cursor: pointer; color: var(--text-main); background-color: var(--sidebar-bg); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 10px 16px;">
+                            <option value="">Select a Topic to Practice...</option>
+                        </select>
+                        <div class="recording-controls">
+                            <button class="btn" id="start-recording-btn" style="background: var(--primary); color: white; border: none; padding: 10px 20px;">
+                                <i data-lucide="mic"></i> Start Explaining
+                            </button>
+                            <button class="btn hidden" id="stop-recording-btn" style="background: var(--danger); color: white; border: none; padding: 10px 20px;">
+                                <i data-lucide="square"></i> Stop & Analyze
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="recall-workspace" style="display: grid; grid-template-columns: 1fr 350px; gap: 24px;">
+                        <div class="explanation-input-area">
+                            <textarea id="recall-text-input" placeholder="Type your explanation here, or click the mic to speak..." style="width: 100%; height: 300px; padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--sidebar-bg); color: var(--text-main); font-size: 1.1rem; line-height: 1.6; resize: none;"></textarea>
+                            
+                            <div id="audio-preview-container" class="hidden" style="margin-top: 15px; padding: 15px; background: rgba(255,142,83,0.05); border-radius: 12px; border: 1px solid var(--primary); display: flex; align-items: center; gap: 12px;">
+                                <span style="font-size: 0.9rem; font-weight: 600;">Recorded Explanation:</span>
+                                <audio id="recall-audio-player" controls style="height: 32px;"></audio>
+                            </div>
+                        </div>
+
+                        <div class="feedback-sidebar">
+                            <div id="recall-feedback-placeholder" style="text-align: center; padding: 40px 20px; color: var(--text-muted); border: 2px dashed var(--border-color); border-radius: 12px;">
+                                <i data-lucide="brain-circuit" style="width: 48px; height: 48px; opacity: 0.3; margin-bottom: 15px;"></i>
+                                <p>Finish your explanation to see AI feedback on your mastery.</p>
+                            </div>
+
+                            <div id="recall-feedback-results" class="hidden">
+                                <div class="feedback-card" style="background: var(--sidebar-bg); border-radius:12px; border: 1px solid var(--border-color); padding: 20px; margin-bottom: 15px;">
+                                    <h4 style="color: #4CAF50; margin-bottom: 10px;"><i data-lucide="check-circle"></i> Key Points Covered</h4>
+                                    <ul id="covered-points-list" style="font-size: 0.9rem; padding-left: 20px;"></ul>
+                                </div>
+
+                                <div class="feedback-card" style="background: var(--sidebar-bg); border-radius:12px; border: 1px solid var(--border-color); padding: 20px; margin-bottom: 15px;">
+                                    <h4 style="color: var(--primary); margin-bottom: 10px;"><i data-lucide="alert-circle"></i> Things You Missed</h4>
+                                    <ul id="missed-points-list" style="font-size: 0.9rem; padding-left: 20px;"></ul>
+                                </div>
+
+                                <div class="feedback-card" style="background: var(--sidebar-bg); border-radius:12px; border: 1px solid var(--border-color); padding: 20px;">
+                                    <h4 style="color: var(--danger); margin-bottom: 10px;"><i data-lucide="help-circle"></i> Potential Confusion</h4>
+                                    <ul id="mistakes-list" style="font-size: 0.9rem; padding-left: 20px;"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="session-history" style="margin-top: 40px;">
+                        <h3>Past Sessions</h3>
+                        <div id="recall-history-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; margin-top: 15px;">
+                            <!-- History items -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== TEST YOURSELF VIEW ===== -->
+            <div id="view-test" class="view-content">
+                <!-- Screen 1: Setup -->
+                <div id="test-setup-screen" class="test-screen">
+                    <section class="welcome-section">
+                        <h2><i data-lucide="clipboard-check"></i> Test Yourself</h2>
+                        <p>Generate a personalised AI test from your notes. Pick topics, set difficulty and let the AI challenge you.</p>
+                    </section>
+
+                    <div class="test-setup-card">
+                        <!-- Topic Picker -->
+                        <div class="test-field">
+                            <label class="test-label"><i data-lucide="tag"></i> Select Topics
+                                <span style="font-size:.8rem; font-weight:400; color:var(--text-muted);"> (pick one or more)</span>
+                            </label>
+                            <div id="test-topic-chips" class="topic-chips-container"></div>
+                        </div>
+
+                        <!-- Row: Difficulty + Questions + Timer -->
+                        <div class="test-controls-row">
+                            <div class="test-field">
+                                <label class="test-label"><i data-lucide="bar-chart-2"></i> Difficulty</label>
+                                <div class="seg-control" id="difficulty-seg">
+                                    <button class="seg-btn active" data-val="easy">Easy</button>
+                                    <button class="seg-btn" data-val="medium">Medium</button>
+                                    <button class="seg-btn" data-val="hard">Hard</button>
+                                </div>
+                            </div>
+                            <div class="test-field">
+                                <label class="test-label"><i data-lucide="hash"></i> Questions</label>
+                                <div class="seg-control" id="count-seg">
+                                    <button class="seg-btn" data-val="5">5</button>
+                                    <button class="seg-btn active" data-val="10">10</button>
+                                    <button class="seg-btn" data-val="15">15</button>
+                                    <button class="seg-btn" data-val="20">20</button>
+                                </div>
+                            </div>
+                            <div class="test-field">
+                                <label class="test-label"><i data-lucide="timer"></i> Timer</label>
+                                <div class="seg-control" id="timer-seg">
+                                    <button class="seg-btn active" data-val="0">Off</button>
+                                    <button class="seg-btn" data-val="5">5 min</button>
+                                    <button class="seg-btn" data-val="10">10 min</button>
+                                    <button class="seg-btn" data-val="30">30 min</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Question Types -->
+                        <div class="test-field">
+                            <label class="test-label"><i data-lucide="layers"></i> Question Types</label>
+                            <div class="qtype-toggles">
+                                <label class="qtype-toggle active" id="qt-mcq">
+                                    <input type="checkbox" checked> MCQ
+                                </label>
+                                <label class="qtype-toggle" id="qt-short">
+                                    <input type="checkbox"> Short Answer
+                                </label>
+                                <label class="qtype-toggle" id="qt-long">
+                                    <input type="checkbox"> Long Answer
+                                </label>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary test-gen-btn" id="generate-test-btn" style="width:100%; font-size:1.1rem; padding:16px;">
+                            <i data-lucide="sparkles"></i> Generate Test
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Screen 2: Taking -->
+                <div id="test-taking-screen" class="test-screen hidden">
+                    <div class="test-header-bar">
+                        <div class="test-progress-info">
+                            <span id="test-q-counter">Question 1 / 10</span>
+                            <div class="test-progress-bar"><div id="test-progress-fill" style="width:10%"></div></div>
+                        </div>
+                        <div id="test-timer-display" class="test-timer hidden">
+                            <i data-lucide="timer"></i> <span id="test-timer-text">00:00</span>
+                        </div>
+                        <button class="btn" id="submit-test-btn" style="background:var(--danger); color:white; padding:8px 18px;">
+                            Submit Test
+                        </button>
+                    </div>
+
+                    <div id="test-questions-container" class="test-questions-list"></div>
+                </div>
+
+                <!-- Screen 3: Results -->
+                <div id="test-results-screen" class="test-screen hidden">
+                    <div class="results-hero">
+                        <div class="score-ring-wrapper">
+                            <svg class="score-ring" viewBox="0 0 120 120">
+                                <circle class="score-ring-bg" cx="60" cy="60" r="50"/>
+                                <circle class="score-ring-fill" cx="60" cy="60" r="50" id="score-ring-fill"/>
+                            </svg>
+                            <div class="score-ring-label">
+                                <span id="result-score-pct">0%</span>
+                                <small>Score</small>
+                            </div>
+                        </div>
+                        <div class="results-summary">
+                            <h2 id="result-title">Test Complete!</h2>
+                            <p id="result-subtitle">You scored <strong id="result-fraction">0/0</strong> marks</p>
+                            <div class="result-actions">
+                                <button class="btn btn-primary" id="retake-test-btn"><i data-lucide="refresh-cw"></i> Retake</button>
+                                <button class="btn" id="new-test-btn" style="background:rgba(255,142,83,0.1); color:var(--primary); border:1px solid var(--primary);"><i data-lucide="plus"></i> New Test</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Topic-wise breakdown -->
+                    <div id="topic-breakdown-section" class="test-section hidden">
+                        <h3 class="section-title"><i data-lucide="pie-chart"></i> Topic-wise Performance</h3>
+                        <div id="topic-breakdown-bars"></div>
+                    </div>
+
+                    <!-- Suggestions -->
+                    <div class="test-section" id="suggestions-section">
+                        <h3 class="section-title"><i data-lucide="lightbulb"></i> Suggestions for Improvement</h3>
+                        <div id="suggestions-list" class="suggestions-grid"></div>
+                    </div>
+
+                    <!-- Review -->
+                    <div class="test-section">
+                        <h3 class="section-title"><i data-lucide="list-checks"></i> Review Answers</h3>
+                        <div id="review-answers-container"></div>
+                    </div>
+                </div>
+
+                <!-- Screen 4: History -->
+                <div id="test-history-screen" class="test-screen hidden">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+                        <h3 class="section-title" style="margin:0;"><i data-lucide="history"></i> Past Tests</h3>
+                        <button class="btn" id="back-to-test-setup-btn" style="background:rgba(255,142,83,0.1); color:var(--primary); border:1px solid var(--primary);">
+                            <i data-lucide="plus"></i> New Test
+                        </button>
+                    </div>
+                    <div id="test-history-list" class="test-history-grid"></div>
+                </div>
+
+                <!-- History shortcut -->
+                <div class="test-history-shortcut" id="test-history-shortcut">
+                    <button class="btn" id="view-test-history-btn" style="background:transparent; color:var(--text-muted); font-size:.85rem; border:none; display:flex; align-items:center; gap:6px;">
+                        <i data-lucide="history"></i> View Past Tests
+                    </button>
+                </div>
+            </div>
+
+            <!-- Profile View -->
+            <div id="view-profile" class="view-content">
+                <section class="welcome-section">
+                    <h2><i data-lucide="user-circle"></i> Your Profile</h2>
+                    <p>Customize your identity and how Notique greets you.</p>
+                </section>
+
+                <div class="profile-container">
+                    <div class="profile-card">
+                        <div class="avatar-header">
+                            <div class="avatar-uploader" id="avatar-uploader">
+                                <img id="profile-avatar" src="https://ui-avatars.com/api/?name=User&background=FF8E53&color=fff" alt="Avatar">
+                                <div class="avatar-overlay">
+                                    <i data-lucide="camera"></i>
+                                </div>
+                                <input type="file" id="avatar-input" accept="image/*" class="hidden" style="display:none;">
+                            </div>
+                            <div class="profile-title-group">
+                                <h3 id="display-name">User</h3>
+                                <p id="display-bio">Note taking enthusiast</p>
+                            </div>
+                        </div>
+
+                        <div class="profile-form">
+                            <div class="form-group">
+                                <label for="profile-name-input">Full Name</label>
+                                <input type="text" id="profile-name-input" placeholder="Your Name" class="search-bar" style="width: 100%;">
+                            </div>
+                            <div class="form-group" style="margin-top: 20px;">
+                                <label for="profile-bio-input">Bio</label>
+                                <textarea id="profile-bio-input" placeholder="A little bit about yourself..." class="search-bar" style="width: 100%; height: 80px; resize: none;"></textarea>
+                            </div>
+                            
+                        <div class="profile-actions" style="margin-top: 30px; display: flex; gap: 12px; flex-wrap: wrap;">
+                            <button class="btn btn-primary" id="save-profile-btn">
+                                <i data-lucide="save"></i> Save Profile
+                            </button>
+                            <button class="btn" id="enter-private-btn" style="background: var(--grad-sunrise); color: white; border: none;">
+                                <i data-lucide="shield-check"></i> Private Space
+                            </button>
+                            <button class="btn" id="reset-data-btn" style="border: 1px solid var(--border-color); color: var(--danger);">
+                                <i data-lucide="trash-2"></i> Reset All Data
+                            </button>
+                        </div> <!-- Close profile-actions -->
+                    </div> <!-- Close profile-form -->
+                </div> <!-- Close profile-card -->
+
+                <!-- Private Space Section (Hidden by default) -->
+                <div id="private-space-content" class="hidden" style="margin-top: 20px;">
+                        <div class="private-lock-screen" id="diary-lock-screen">
+                            <div class="lock-card">
+                                <i data-lucide="lock" class="lock-icon"></i>
+                                <h3>Secure Access</h3>
+                                <p id="lock-hint">Enter your Private Space password</p>
+                                <input type="password" id="diary-password-input" class="search-bar" placeholder="Password" style="width: 100%; margin: 15px 0; text-align: center;">
+                                <button class="btn btn-primary" id="diary-unlock-btn" style="width: 100%;">Unlock Diary</button>
+                                <button class="btn-text" id="exit-private-btn" style="margin-top: 15px; width: 100%; color: var(--text-muted); cursor: pointer; border:none; background:none;">Back to Profile</button>
+                            </div>
+                        </div>
+
+                        <div class="diary-workspace hidden" id="diary-workspace">
+                            <div class="diary-header">
+                                <h3><i data-lucide="book-open"></i> Private Diary</h3>
+                                <div class="diary-actions">
+                                    <div class="sticker-picker-wrapper" style="position: relative; display: inline-block;">
+                                        <button class="icon-btn" id="diary-sticker-picker-btn" title="Add Sticker"><i data-lucide="sticker"></i></button>
+                                        <div id="diary-sticker-library-dropdown" class="sticker-library-dropdown hidden" style="left: auto; right: 0;">
+                                            <div class="sticker-section">
+                                                <span class="sticker-label">Core</span>
+                                                <div class="sticker-row">
+                                                    <button class="sticker-item-btn" data-type="text" title="Sticky Note"><i data-lucide="sticky-note"></i></button>
+                                                    <button class="sticker-item-btn" id="diary-upload-sticker-trigger" data-type="image" title="Upload Image"><i data-lucide="image"></i></button>
+                                                </div>
+                                            </div>
+                                            <div class="sticker-section">
+                                                <span class="sticker-label">Emojis</span>
+                                                <div class="emoji-grid">
+                                                    <span class="emoji-item" data-emoji="🔥">🔥</span>
+                                                    <span class="emoji-item" data-emoji="✨">✨</span>
+                                                    <span class="emoji-item" data-emoji="✅">✅</span>
+                                                    <span class="emoji-item" data-emoji="💡">💡</span>
+                                                    <span class="emoji-item" data-emoji="📌">📌</span>
+                                                    <span class="emoji-item" data-emoji="❤️">❤️</span>
+                                                    <span class="emoji-item" data-emoji="🚀">🚀</span>
+                                                    <span class="emoji-item" data-emoji="📝">📝</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <input type="file" id="diary-sticker-image-input" accept="image/*" class="hidden" style="display:none;">
+                                    <button class="icon-btn" id="diary-handwriting-btn" title="Write by Hand"><i data-lucide="pen-tool"></i></button>
+                                    <button class="icon-btn" id="new-diary-btn" title="New Entry"><i data-lucide="plus"></i></button>
+                                    <button class="icon-btn" id="lock-diary-btn" title="Lock Space"><i data-lucide="log-out"></i></button>
+                                </div>
+                            </div>
+                            
+                            <div class="diary-layout">
+                                <div class="diary-sidebar">
+                                    <div class="diary-timeline" id="diary-timeline">
+                                        <!-- Entries list -->
+                                    </div>
+                                </div>
+                                <div class="diary-editor-container">
+                                    <div id="diary-editor-placeholder" class="editor-placeholder">
+                                        <i data-lucide="edit-3"></i>
+                                        <p>Select an entry or create a new one to start writing.</p>
+                                    </div>
+                                    <div id="diary-editor" class="diary-editor hidden">
+                                        <div class="diary-page-header">
+                                            <div class="diary-date-day">
+                                                <span id="diary-current-date">--/--/----</span>
+                                                <span id="diary-current-day">--------</span>
+                                            </div>
+                                            <div class="diary-header-right">
+                                                <div class="mood-selector" id="mood-selector">
+                                                    <button class="mood-btn" data-mood="😊">😊</button>
+                                                    <button class="mood-btn" data-mood="😐">😐</button>
+                                                    <button class="mood-btn" data-mood="😔">😔</button>
+                                                    <button class="mood-btn" data-mood="😡">😡</button>
+                                                    <button class="mood-btn" data-mood="✨">✨</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="paper-page">
+                                            <div id="stickers-container" class="stickers-container"></div>
+                                            <input type="text" id="diary-entry-title" placeholder="Entry Title..." class="diary-title-input">
+                                            <div class="diary-greeting">Dear Diary,</div>
+                                            <textarea id="diary-content-input" placeholder="How was your day?..." class="diary-textarea"></textarea>
+                                        </div>
+
+                                        <div class="diary-footer">
+                                            <span id="diary-save-status">Auto-saving...</span>
+                                            <button class="btn-text text-danger" id="delete-diary-btn">Delete Entry</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Note Editor Modal -->
+    <div class="modal-overlay hidden" id="editor-modal">
+        <div class="modal-content editor-container">
+            <header class="editor-header">
+                <div class="editor-actions-left">
+                    <button class="icon-btn" id="close-editor-btn" title="Close">
+                        <i data-lucide="x"></i>
+                    </button>
+                    <span id="save-status" class="save-status">Saved</span>
+                </div>
+                <div class="editor-actions-right">
+                    <!-- Color Picker -->
+                    <div class="color-picker-wrapper">
+                        <button class="icon-btn" id="color-btn" title="Note Color">
+                            <i data-lucide="palette"></i>
+                        </button>
+                        <div class="color-options hidden" id="color-options">
+                            <div class="color-swatch" data-color="default"></div>
+                            <div class="color-swatch" data-color="#FF9E9E"></div>
+                            <div class="color-swatch" data-color="#FFD699"></div>
+                            <div class="color-swatch" data-color="#FEFF9C"></div>
+                            <div class="color-swatch" data-color="#9CFFB2"></div>
+                            <div class="color-swatch" data-color="#9EE0FF"></div>
+                            <div class="color-swatch" data-color="#E19DFF"></div>
+                        </div>
+                    </div>
+
+                    <!-- Folder Selection -->
+                    <div class="folder-picker-wrapper">
+                        <button class="icon-btn" id="editor-folder-btn" title="Move to Folder">
+                            <i data-lucide="folder"></i>
+                        </button>
+                        <div class="folder-options-dropdown hidden" id="editor-folder-options">
+                            <!-- Folders will be injected here -->
+                        </div>
+                    </div>
+
+                    <button class="icon-btn" id="lock-btn" title="Lock Note">
+                        <i data-lucide="lock"></i>
+                    </button>
+                    <button class="icon-btn" id="voice-btn" title="Voice to Text">
+                        <i data-lucide="mic"></i>
+                    </button>
+                    <button class="icon-btn" id="ai-summarize-btn" title="AI Summarize">
+                        <i data-lucide="sparkles"></i>
+                    </button>
+                    <button class="icon-btn" id="export-btn" title="Export PDF">
+                        <i data-lucide="download"></i>
+                    </button>
+                    <button class="icon-btn" id="pin-btn" title="Pin Note">
+                        <i data-lucide="pin"></i>
+                    </button>
+                    <button class="icon-btn text-danger" id="delete-note-btn" title="Delete Note" onclick="Editor.deleteCurrentNote()">
+                        <i data-lucide="trash-2"></i>
+                    </button>
+                    
+                    <!-- Top-level Notebook Style Selector -->
+                    <div class="folder-picker-wrapper hidden" id="notebook-style-wrapper">
+                        <button class="icon-btn" id="header-canvas-bg-btn" title="Notebook Style">
+                            <i data-lucide="layers"></i> Style
+                        </button>
+                        <div class="folder-options-dropdown hidden" id="header-bg-selector">
+                            <div class="bg-option active" data-bg="lined"><i data-lucide="list"></i> Lined</div>
+                            <div class="bg-option" data-bg="blank"><i data-lucide="square"></i> Blank</div>
+                            <div class="bg-option" data-bg="english"><i data-lucide="align-justify"></i> English</div>
+                            <div class="bg-option" data-bg="math"><i data-lucide="grid-3x3"></i> Math</div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            
+            <div class="editor-toolbar">
+                <button class="format-btn" data-command="bold" title="Bold"><i data-lucide="bold"></i></button>
+                <button class="format-btn" data-command="italic" title="Italic"><i data-lucide="italic"></i></button>
+                <button class="format-btn" data-command="underline" title="Underline"><i data-lucide="underline"></i></button>
+                <button class="format-btn highlight-btn" data-command="hiliteColor" data-value="yellow" title="Highlight"><i data-lucide="highlighter"></i></button>
+                <span class="divider"></span>
+                <button class="format-btn" data-command="insertUnorderedList" title="Bullet List"><i data-lucide="list"></i></button>
+                <button class="format-btn" data-command="insertOrderedList" title="Numbered List"><i data-lucide="list-ordered"></i></button>
+                <button class="format-btn" id="add-checklist-btn" title="Checklist"><i data-lucide="check-square"></i></button>
+                <button class="format-btn" id="add-checklist-btn" title="Checklist"><i data-lucide="check-square"></i></button>
+                
+                <div class="sticker-picker-wrapper" style="position: relative; display: inline-block;">
+                    <button class="format-btn" id="sticker-picker-btn" title="Add Sticker"><i data-lucide="sticker"></i></button>
+                    <div id="sticker-library-dropdown" class="sticker-library-dropdown hidden">
+                        <div class="sticker-section">
+                            <span class="sticker-label">Core</span>
+                            <div class="sticker-row">
+                                <button class="sticker-item-btn" data-type="text" title="Sticky Note"><i data-lucide="sticky-note"></i></button>
+                                <button class="sticker-item-btn" id="upload-sticker-trigger" data-type="image" title="Upload Image"><i data-lucide="image"></i></button>
+                            </div>
+                        </div>
+                        <div class="sticker-section">
+                            <span class="sticker-label">Emojis</span>
+                            <div class="emoji-grid">
+                                <span class="emoji-item" data-emoji="🔥">🔥</span>
+                                <span class="emoji-item" data-emoji="✨">✨</span>
+                                <span class="emoji-item" data-emoji="✅">✅</span>
+                                <span class="emoji-item" data-emoji="💡">💡</span>
+                                <span class="emoji-item" data-emoji="📌">📌</span>
+                                <span class="emoji-item" data-emoji="❤️">❤️</span>
+                                <span class="emoji-item" data-emoji="🚀">🚀</span>
+                                <span class="emoji-item" data-emoji="⭐">⭐</span>
+                                <span class="emoji-item" data-emoji="🎉">🎉</span>
+                                <span class="emoji-item" data-emoji="🌈">🌈</span>
+                                <span class="emoji-item" data-emoji="🤔">🤔</span>
+                                <span class="emoji-item" data-emoji="📝">📝</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <input type="file" id="sticker-image-input" accept="image/*" class="hidden" style="display:none;">
+                <span class="divider"></span>
+                <button class="format-btn" data-command="formatBlock" data-value="H2" title="Heading"><i data-lucide="heading-2"></i></button>
+                <span class="divider"></span>
+                <button class="format-btn" id="image-upload-trigger" title="Upload Image"><i data-lucide="image"></i></button>
+                <input type="file" id="image-upload-input" accept="image/*" class="hidden" style="display:none;">
+                <span class="divider"></span>
+                <button class="format-btn" id="handwriting-toggle-btn" title="Handwriting Mode"><i data-lucide="pen-tool"></i></button>
+            </div>
+
+            <div class="editor-body" id="editor-body">
+                <div id="editor-stickers-container" class="stickers-container"></div>
+                <input type="text" id="note-title" placeholder="Title" class="editor-title">
+                <input type="text" id="note-tags" placeholder="Add tags separated by commas... (e.g., Ideas, Work)" class="editor-tags">
+                
+                <div id="note-content" class="editor-textarea" contenteditable="true" placeholder="Start typing your awesome ideas here..."></div>
+
+                <div class="handwriting-container" id="handwriting-container">
+                    <div class="handwriting-toolbar">
+                        <div class="tool-group">
+                            <button class="tool-item active" id="canvas-pen-btn" title="Pen"><i data-lucide="pen"></i></button>
+                            <button class="tool-item" id="canvas-eraser-btn" title="Eraser"><i data-lucide="eraser"></i></button>
+                        </div>
+                        <div class="divider"></div>
+                        <div class="tool-group">
+                            <div class="color-dot active" style="background: #483434;" data-color="#483434"></div>
+                            <div class="color-dot" style="background: #2E86DE;" data-color="#2E86DE"></div>
+                            <div class="color-dot" style="background: #EE5253;" data-color="#EE5253"></div>
+                            <div class="color-dot" style="background: #1DD1A1;" data-color="#1DD1A1"></div>
+                        </div>
+                        <div class="divider"></div>
+                        <div class="tool-group">
+                            <div class="stroke-preview">
+                                <div class="stroke-dot" id="stroke-dot" style="width: 3px; height: 3px;"></div>
+                            </div>
+                            <input type="range" min="1" max="20" value="3" class="stroke-slider" id="stroke-size-slider">
+                        </div>
+                        <div class="divider"></div>
+                        <div class="divider"></div>
+                        <div class="tool-group">
+                            <button class="tool-item" id="canvas-undo-btn" title="Undo"><i data-lucide="undo-2"></i></button>
+                            <button class="tool-item" id="canvas-clear-btn" title="Clear Canvas"><i data-lucide="trash-2"></i></button>
+                        </div>
+                    </div>
+                    <div class="drawing-canvas-wrapper" id="canvas-wrapper">
+                        <div class="paper-sheet bg-lined" id="paper-sheet">
+                            <canvas id="handwriting-canvas" class="drawing-canvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- AI Summary View -->
+            <div id="ai-summary-container" class="ai-summary-container hidden">
+                <h4><i data-lucide="sparkles"></i> AI Summary</h4>
+                <div id="ai-summary-text"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script defer src="firebase-api.js"></script>
+    <script defer src="security.js"></script>
+    <script defer src="auth-ui.js"></script>
+    <script defer src="handwriting.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="editor.js"></script>
+    <script defer src="test.js"></script>
+    <script defer src="features.js"></script>
+    <script defer src="assistant.js"></script>
+    <script defer>
+        // Initialize Lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
